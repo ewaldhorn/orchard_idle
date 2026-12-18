@@ -1,6 +1,15 @@
 package sim
 
+import "core:math"
 import "core:testing"
+
+// ------------------------------------------------------------------------------------------------
+// Format_Case pairs one f64 input with the expected formatted string.
+@(private)
+Format_Case :: struct {
+	input:    f64,
+	expected: string,
+}
 
 // ------------------------------------------------------------------------------------------------
 @(test)
@@ -53,5 +62,68 @@ test_buf_write_scaled_number :: proc(t: ^testing.T) {
 			"[%s] input=%v: expected %q, got %q",
 			tc.name, tc.input, tc.expected, got,
 		)
+	}
+}
+
+// ------------------------------------------------------------------------------------------------
+// Verifies format_number on zero, negative, non finite, and unscaled values (< 1000)
+@(test)
+test_format_number_small_and_zero :: proc(t: ^testing.T) {
+	cases := [?]Format_Case {
+		{0.0, "0"},
+		{-0.0, "0"},
+		{0.04, "0"},
+		{-0.04, "0"},
+		{1.0, "1"},
+		{42.0, "42"},
+		{12.5, "12.5"},
+		{-12.5, "-12.5"},
+		{10.000000000000002, "10"},
+		{1.02, "1"},
+		{1.05, "1.1"},
+		{999.94, "999.9"},
+		{999.95, "1.00K"},
+		// just for giggles, slap some known bad apples in
+		{math.nan_f64(), "0"},
+		{math.inf_f64(1), "0"},
+		{math.inf_f64(-1), "0"},
+	}
+
+	buf: [64]u8
+	for c in cases {
+		got := format_number(c.input, buf[:])
+		testing.expectf(t, got == c.expected, "format_number(%v): got %q, want %q", c.input, got, c.expected)
+	}
+}
+
+// ------------------------------------------------------------------------------------------------
+// Verifies every short scale suffix ("K" through "Dc"), precision adjustments, rollovers into next
+// tier or scientific notation when out of tiers.
+@(test)
+test_format_number_tiers_and_rollovers :: proc(t: ^testing.T) {
+	cases := [?]Format_Case {
+		{1e3, "1.00K"},
+		{1e6, "1.00M"},
+		{1e9, "1.00B"},
+		{1e12, "1.00T"},
+		{1e15, "1.00Qa"},
+		{1e18, "1.00Qi"},
+		{1e21, "1.00Sx"},
+		{1e24, "1.00Sp"},
+		{1e27, "1.00Oc"},
+		{1e30, "1.00No"},
+		{1e33, "1.00Dc"},
+		{99_999.0, "100.0K"},
+		{100_000.0, "100.0K"},
+		{999_999.0, "1.00M"},
+		// out of tiers, what happens?
+		{1e36, "1.00e+36"},
+		{999.99e33, "1.00e+36"},
+	}
+
+	buf: [64]u8
+	for c in cases {
+		got := format_number(c.input, buf[:])
+		testing.expectf(t, got == c.expected, "format_number(%v): got %q, want %q", c.input, got, c.expected)
 	}
 }

@@ -120,3 +120,30 @@ buf_write_scaled_number :: proc(w: ^Buf_Writer, val: f64) {
 	buf_write_float(w, scaled, 'f', prec)
 	buf_write_string(w, NUMBER_SUFFIXES[tier])
 }
+
+// ------------------------------------------------------------------------------------------------
+// format_number formats counts and costs into `buf` where:
+// * Near zero render as "0".
+// * Values below 999.95 snap to integers.
+// * Larger values scale into short scale tiers ("1.00K", "100.0K", "2.50M").
+format_number :: proc(amount: f64, buf: []u8) -> string {
+	w := Buf_Writer{buf = buf}
+	if !is_finite(amount) || abs(amount) < 0.05 {
+		buf_write_string(&w, "0")
+		return buf_to_string(&w)
+	}
+
+	val := amount
+	if val < 0.0 {
+		buf_write_string(&w, "-")
+		val = -val
+	}
+
+	if val < 999.95 {
+		prec := abs(val - math.round(val)) < 0.05 ? 0 : 1
+		buf_write_float(&w, val, 'f', prec)
+	} else {
+		buf_write_scaled_number(&w, val)
+	}
+	return buf_to_string(&w)
+}
