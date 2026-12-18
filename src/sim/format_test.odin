@@ -167,3 +167,35 @@ test_format_rate :: proc(t: ^testing.T) {
 		testing.expectf(t, got == c.expected, "format_rate(%v): got %q, want %q", c.input, got, c.expected)
 	}
 }
+
+// ------------------------------------------------------------------------------------------------
+// Test format_duration for valid and invalid inputs, check that 60 seconds become 1 minute etc.
+@(test)
+test_format_duration :: proc(t: ^testing.T) {
+	cases := [?]Format_Case {
+		{0.0, "0 seconds"},
+		{-10.0, "0 seconds"},
+		{math.nan_f64(), "0 seconds"},
+		{math.inf_f64(1), "0 seconds"},
+		{0.5, "0 seconds"},
+		{1.0, "1 second"},
+		{1.9, "1 second"},
+		{45.0, "45 seconds"},
+		{59.9, "59 seconds"},
+		{60.0, "1 minute"},
+		{120.0, "2 minutes"},
+		{3600.0, "1 hour"},
+		{4500.0, "1 hour 15m"},
+		{7200.0, "2 hours"},
+		{7380.0, "2 hours 3m"},
+	}
+
+	buf: [64]u8
+	for c in cases {
+		got := format_duration(c.input, buf[:])
+		testing.expectf(t, got == c.expected, "format_duration(%v): got %q, want %q", c.input, got, c.expected)
+	}
+
+	huge := format_duration(1e30, buf[:])
+	testing.expect(t, len(huge) > 0, "huge duration formats cleanly without trapping")
+}

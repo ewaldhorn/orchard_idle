@@ -169,3 +169,42 @@ format_rate :: proc(amount: f64, buf: []u8) -> string {
 
 	return buf_to_string(&w)
 }
+
+// ------------------------------------------------------------------------------------------------
+// format_duration formats elapsed seconds into a time string like "45 seconds" etc.
+format_duration :: proc(seconds: f64, buf: []u8) -> string {
+	w := Buf_Writer{buf = buf}
+	if !is_finite(seconds) || seconds <= 0.0 {
+		// unsure what this number is, assume it's 0 seconds
+		buf_write_string(&w, "0 seconds")
+		return buf_to_string(&w)
+	}
+
+	sec := min(seconds, 1e12)
+	if sec < 60.0 {
+		// less than a minute
+		whole_sec := i64(math.floor(sec))
+		buf_write_int(&w, whole_sec)
+		buf_write_string(&w, whole_sec == 1 ? " second" : " seconds")
+		return buf_to_string(&w)
+	}
+
+	mins := i64(math.floor(sec / 60.0))
+	if mins < 60 {
+		// less than an hour
+		buf_write_int(&w, mins)
+		buf_write_string(&w, mins == 1 ? " minute" : " minutes")
+		return buf_to_string(&w)
+	}
+
+	hours := mins / 60
+	rem_mins := mins % 60
+	buf_write_int(&w, hours)
+	buf_write_string(&w, hours == 1 ? " hour" : " hours")
+	if rem_mins > 0 {
+		buf_write_string(&w, " ")
+		buf_write_int(&w, rem_mins)
+		buf_write_string(&w, "m")
+	}
+	return buf_to_string(&w)
+}
