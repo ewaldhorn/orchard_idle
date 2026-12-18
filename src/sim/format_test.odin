@@ -142,3 +142,28 @@ test_format_number_buffer_truncation :: proc(t: ^testing.T) {
 	short_buf: [4]u8
 	testing.expect_value(t, format_number(1_250.0, short_buf[:]), "1.25")
 }
+
+// ------------------------------------------------------------------------------------------------
+// Test format_rate to make sure it formats or delegates as needed.
+@(test)
+test_format_rate :: proc(t: ^testing.T) {
+	cases := [?]Format_Case {
+		{0.0, "0.0"},
+		{-5.0, "0.0"},
+		{math.nan_f64(), "0.0"},
+		{math.inf_f64(1), "0.0"},
+		{0.5, "0.5"},
+		{4.0, "4.0"},
+		{25.0, "25.0"},
+		{99.94, "99.9"},
+		{99.96, "100"},
+		{160.0, "160"},
+		{1_250.0, "1.25K"},
+	}
+
+	buf: [64]u8
+	for c in cases {
+		got := format_rate(c.input, buf[:])
+		testing.expectf(t, got == c.expected, "format_rate(%v): got %q, want %q", c.input, got, c.expected)
+	}
+}

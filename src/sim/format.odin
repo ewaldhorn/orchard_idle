@@ -147,3 +147,25 @@ format_number :: proc(amount: f64, buf: []u8) -> string {
 	}
 	return buf_to_string(&w)
 }
+
+// ------------------------------------------------------------------------------------------------
+// format_rate formats per second rates into `buf` with 1 decimal below 100 fractional rates stay
+// readable, and delegates to format_number once the rounded value reaches 100 or more.
+format_rate :: proc(amount: f64, buf: []u8) -> string {
+	if !is_finite(amount) || amount <= 0.0 {
+		// fractional number
+		w := Buf_Writer{buf = buf}
+		buf_write_string(&w, "0.0")
+		return buf_to_string(&w)
+	}
+
+	if math.round(amount * 10.0) / 10.0 >= 100.0 {
+		// 100 or bigger, we have a solution for this
+		return format_number(amount, buf)
+	}
+
+	w := Buf_Writer{buf = buf}
+	buf_write_float(&w, amount, 'f', 1)
+
+	return buf_to_string(&w)
+}
