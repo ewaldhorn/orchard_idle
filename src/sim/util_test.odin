@@ -67,3 +67,40 @@ test_is_finite :: proc(t: ^testing.T) {
 		)
 	}
 }
+
+// ------------------------------------------------------------------------------------------------
+@(test)
+test_sanitize_non_neg :: proc(t: ^testing.T) {
+	Test_Case :: struct {
+		name:     string,
+		input:    f64,
+		expected: f64,
+	}
+
+	cases := []Test_Case{
+		{"positive",         42.5,             42.5},
+		{"small positive",   1e-300,           1e-300},
+		{"max f64",          math.F64_MAX,     math.F64_MAX},
+		{"zero",             0.0,              0.0},
+		{"negative zero",   -0.0,              0.0},
+		{"negative",        -1.0,              0.0},
+		{"min negative",    -math.F64_MAX,     0.0},
+		{"pos infinity",     math.inf_f64(1),  0.0},
+		{"neg infinity",     math.inf_f64(-1), 0.0},
+		{"nan",              math.nan_f64(),   0.0},
+	}
+
+	for tc in cases {
+		got := sanitize_non_neg(tc.input)
+		testing.expectf(
+			t,
+			got == tc.expected,
+			"%s: expected %v, got %v",
+			tc.name, tc.expected, got,
+		)
+	}
+
+	// Normalizing -0.0 to +0.0, `==` treats them as equal, check the sign bit explicitly
+	neg_zero_res := sanitize_non_neg(-0.0)
+	testing.expect(t, !math.sign_bit(neg_zero_res), "expected -0.0 to normalize to +0.0")
+}
