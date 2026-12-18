@@ -127,3 +127,18 @@ test_format_number_tiers_and_rollovers :: proc(t: ^testing.T) {
 		testing.expectf(t, got == c.expected, "format_number(%v): got %q, want %q", c.input, got, c.expected)
 	}
 }
+
+// ------------------------------------------------------------------------------------------------
+// What happens when the buffer is too small? Crash or does it handle it alright? Ask me why
+// this test exists...
+@(test)
+test_format_number_buffer_truncation :: proc(t: ^testing.T) {
+	empty_buf: [0]u8
+	testing.expect_value(t, format_number(1_250.0, empty_buf[:]), "")
+
+	tiny_buf: [2]u8
+	testing.expect_value(t, format_number(1_250.0, tiny_buf[:]), "1.")
+
+	short_buf: [4]u8
+	testing.expect_value(t, format_number(1_250.0, short_buf[:]), "1.25")
+}
