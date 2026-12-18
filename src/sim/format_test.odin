@@ -1,0 +1,57 @@
+package sim
+
+import "core:testing"
+
+// ------------------------------------------------------------------------------------------------
+@(test)
+test_buf_write_scaled_number :: proc(t: ^testing.T) {
+	Test_Case :: struct {
+		name:     string,
+		input:    f64,
+		expected: string,
+	}
+
+	cases := []Test_Case{
+		// Good times tests
+		{"exact thousand",        1_000,         "1.00K"},
+		{"two decimals under 100", 12_340,       "12.34K"},
+		{"one decimal at 100+",   150_500,       "150.5K"},
+		{"millions",              2_500_000,     "2.50M"},
+
+		// Edge case 1: rounds up across 100 (drops from 2 decimals to 1)
+		{"round across 100",      99_996,        "100.0K"},
+
+		// Edge case 2: rounds up across 1000 (bumps tier from K to M)
+		{"round across 1000",     999_960,       "1.00M"},
+
+		// Below 1000 (tier is clamped to 1)
+		{"below thousand",        500,           "0.50K"},
+
+		// Upper boundary: inside max tier ("Dc" = 10^33)
+		{"max tier start",        1e33,      "1.00Dc"},
+		{"max tier highest",      9.999e35,  "999.9Dc"},
+
+		// Edge case 2 overflow: rounds from 999.96Dc -> 1000.0Dc, bumps past max tier
+		{"rounds past max tier",  9.9996e35, "1.00e+36"},
+
+		// Direct overflow: tier starts at 12 (>= len(NUMBER_SUFFIXES))
+		{"exceeds suffixes",      1e36,      "1.00e+36"},
+		{"far beyond suffixes",   1.234e45,  "1.23e+45"},
+	}
+
+	for tc in cases {
+		// Buf_Writer doesn't own the memory, we need to give it a buffer
+		backing: [64]u8
+		w := Buf_Writer{buf = backing[:]}
+
+		buf_write_scaled_number(&w, tc.input)
+		got := buf_to_string(&w)
+
+		testing.expectf(
+			t,
+			got == tc.expected,
+			"[%s] input=%v: expected %q, got %q",
+			tc.name, tc.input, tc.expected, got,
+		)
+	}
+}
