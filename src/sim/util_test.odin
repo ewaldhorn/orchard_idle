@@ -69,6 +69,8 @@ test_is_finite :: proc(t: ^testing.T) {
 }
 
 // ------------------------------------------------------------------------------------------------
+// Test that we can handle illegal numbers properly without crashing. If it's an illegal number
+// expect 0.0 to be returned.
 @(test)
 test_sanitize_non_neg :: proc(t: ^testing.T) {
 	Test_Case :: struct {
