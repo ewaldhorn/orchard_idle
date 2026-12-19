@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orchard Idle</title>
+  <link rel="stylesheet" href="index.css">
+</head>
+
+<body>
+  <main class="app">
+    <!-- Startup status banner hidden by ui_init() once WebAssembly loads -->
+    <div id="status" class="status-banner" role="status" aria-live="polite">Loading Orchard Idle...</div>
+
+    <!-- Title, active season pill, and Save and Reset controls -->
+    <header class="app-header">
+      <div class="brand">
+        <h1>Orchard Idle</h1>
+        <span id="season-pill" class="pill">Season 1</span>
+      </div>
+      <div class="header-actions">
+        <button id="btn-save" class="btn btn-secondary" type="button">Save</button>
+        <button id="btn-reset" class="btn btn-danger" type="button">Reset</button>
+      </div>
+    </header>
+
+    <!-- Inline offline catchup banner shown when returning after > 10s away -->
+    <section id="offline-banner" class="offline-banner" role="status" aria-live="polite" style="display: none;">
+      <span id="offline-text"></span>
+      <button id="btn-dismiss-offline" class="btn btn-secondary" type="button">Dismiss</button>
+    </section>
+
+    <!-- Primary manual harvest counter, fruit rate, and Pick Fruit button -->
+    <section class="card harvest-card">
+      <div class="harvest-stats">
+        <div>
+          <div class="stat-label">Fruit</div>
+          <div id="fruit-total" class="stat-value">0</div>
+        </div>
+        <div class="harvest-meta">
+          <div id="fruit-rate" class="rate-value">0.0 /s</div>
+          <div id="seed-badge" class="seed-badge">0 Golden Seeds (+0%)</div>
+        </div>
+      </div>
+      <button id="btn-pick" class="btn btn-primary btn-pick" type="button">Pick Fruit (+1)</button>
+    </section>
+
+    <!-- Automated farm plot rows populated at startup by ui_init() -->
+    <section class="card">
+      <div class="card-head">
+        <h2>Farm Plots</h2>
+        <span class="card-sub">Automated fruit harvest every second</span>
+      </div>
+      <div id="plot-list" class="item-list"></div>
+    </section>
+
+    <!-- One time seasonal upgrade rows populated at startup by ui_init() -->
+    <section class="card">
+      <div class="card-head">
+        <h2>Upgrades</h2>
+        <span class="card-sub">One time farm improvements for this season</span>
+      </div>
+      <div id="upgrade-list" class="item-list"></div>
+    </section>
+
+    <!-- Prestige loop: trade Season Fruit for permanent Golden Seeds -->
+    <section class="card prestige-card">
+      <div class="card-head">
+        <h2>New Season</h2>
+        <span class="card-sub">Reset plots and upgrades for permanent Golden Seeds (+25% output each)</span>
+      </div>
+      <div class="prestige-stats">
+        <div>
+          <span class="stat-label">Season Fruit:</span>
+          <strong id="season-fruit" class="mono">0</strong>
+        </div>
+        <div>
+          <span class="stat-label">Pending Seeds:</span>
+          <strong id="pending-seeds" class="seed-text">+0</strong>
+        </div>
+      </div>
+      <div class="progress-track">
+        <div id="seed-progress-fill" class="progress-fill" style="width: 0%;"></div>
+      </div>
+      <div class="prestige-foot">
+        <span id="seed-hint" class="card-sub">100.0K more Fruit for 1st Golden Seed</span>
+        <button id="btn-prestige" class="btn btn-gold" type="button" disabled>Need 100.0K Season Fruit</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Load minimal Odin DOM bridge and boot odin_idle.wasm -->
+  <script src="bridge.js"></script>
+  <script>
+    DomBridge.instantiate("odin_idle.wasm").catch(function (err) {
+      console.error("Failed to load Orchard Idle:", err);
+      var statusEl = document.getElementById("status");
+      if (statusEl) {
+        var msg = err && err.message ? err.message : String(err);
+        statusEl.style.display = "block";
+        statusEl.textContent = "Error loading WebAssembly: " + msg;
+      }
+    });
+  </script>
+</body>
+
+</html>
