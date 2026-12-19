@@ -8,11 +8,11 @@
 // balance sometime in the future once the foundations are stable.
 package game
 
+import "../dom"
+import "../sim"
 import "base:runtime"
 import "core:strings"
 import "core:time"
-import "../dom"
-import "../sim"
 
 // ------------------------------------------------------------------------------------------------
 // Browser localStorage key for persisted JSON save data.
@@ -22,8 +22,8 @@ SAVE_KEY :: "odin_idle_save_v1"
 // App_State contains the game state, UI handles and important times.
 App_State :: struct {
 	sim:              sim.Game_State, // Game state.
-	ui:               Ui_State,       // DOM handles and last render state.
-	is_paused:        bool,           // Is the browser tab hidden or inactive.
+	ui:               Ui_State, // DOM handles and last render state.
+	is_paused:        bool, // Is the browser tab hidden or inactive.
 
 	// Timestamps used to figure out sleep or offline events.
 	last_hidden_ms:   f64,
@@ -86,7 +86,11 @@ load_game :: proc(now: f64) {
 		if elapsed_sec > 2.0 {
 			gained := sim.simulate_offline(&app.sim, elapsed_sec, now)
 			if elapsed_sec > 10.0 && gained > 0.1 {
-				ui_show_offline(min(elapsed_sec, sim.MAX_OFFLINE_SECONDS), gained, elapsed_sec > sim.MAX_OFFLINE_SECONDS)
+				ui_show_offline(
+					min(elapsed_sec, sim.MAX_OFFLINE_SECONDS),
+					gained,
+					elapsed_sec > sim.MAX_OFFLINE_SECONDS,
+				)
 			}
 			save_game(false)
 		}
@@ -117,7 +121,14 @@ app_main :: proc "c" () {
 	dom.add_event_listener(dom.document, "visibilitychange", CB_VISIBILITY)
 	dom.add_event_listener(dom.window, "beforeunload", CB_BEFORE_UNLOAD)
 	dom.add_event_listener(dom.window, "pagehide", CB_BEFORE_UNLOAD)
-	dom.start_animation_loop(CB_FRAME)
+
+	// games loading in inactive tabs actually do start, that's a meh bug
+	if is_document_hidden() {
+		app.is_paused = true
+		app.last_hidden_ms = app.last_wall_ms
+	} else {
+		dom.start_animation_loop(CB_FRAME)
+	}
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -164,7 +175,11 @@ frame :: proc() {
 	if wall_elapsed_sec > 10.0 {
 		gained := sim.simulate_offline(&app.sim, wall_elapsed_sec, now)
 		if gained > 0.1 {
-			ui_show_offline(min(wall_elapsed_sec, sim.MAX_OFFLINE_SECONDS), gained, wall_elapsed_sec > sim.MAX_OFFLINE_SECONDS)
+			ui_show_offline(
+				min(wall_elapsed_sec, sim.MAX_OFFLINE_SECONDS),
+				gained,
+				wall_elapsed_sec > sim.MAX_OFFLINE_SECONDS,
+			)
 		}
 		save_game(false)
 		app.last_autosave_ms = now
@@ -188,19 +203,24 @@ frame :: proc() {
 }
 
 // ------------------------------------------------------------------------------------------------
-// on_visibility_change pauses the animation loop and saves when the tab hides, then fast-fowards
-// production and start rendering when the tab goes active again.
+// is_document_hidden copies visibilityState out of dom.scratch and reports whether it is hidden.
 @(private)
-on_visibility_change :: proc() {
+is_document_hidden :: proc() -> bool {
 	// Copy immediately out of dom.scratch before any other dom.get() call.
 	// Otherwise we might miss the message. Ask me how I know.
 	vis_buf: [16]u8
 	vis_str := dom.get(dom.document, "visibilityState")
 	n := min(len(vis_str), len(vis_buf))
 	copy(vis_buf[:n], vis_str[:n])
-	vis := string(vis_buf[:n])
+	return string(vis_buf[:n]) == "hidden"
+}
 
-	if vis == "hidden" {
+// ------------------------------------------------------------------------------------------------
+// on_visibility_change pauses the animation loop and saves when the tab hides, then fast-fowards
+// production and start rendering when the tab goes active again.
+@(private)
+on_visibility_change :: proc() {
+	if is_document_hidden() {
 		if !app.is_paused {
 			app.is_paused = true
 			app.last_hidden_ms = unix_now_ms()
@@ -219,7 +239,11 @@ on_visibility_change :: proc() {
 		if elapsed_sec > 2.0 {
 			gained := sim.simulate_offline(&app.sim, elapsed_sec, now)
 			if elapsed_sec > 10.0 && gained > 0.1 {
-				ui_show_offline(min(elapsed_sec, sim.MAX_OFFLINE_SECONDS), gained, elapsed_sec > sim.MAX_OFFLINE_SECONDS)
+				ui_show_offline(
+					min(elapsed_sec, sim.MAX_OFFLINE_SECONDS),
+					gained,
+					elapsed_sec > sim.MAX_OFFLINE_SECONDS,
+				)
 			}
 			save_game(false)
 			app.last_autosave_ms = now
