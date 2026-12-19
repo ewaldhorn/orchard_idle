@@ -106,3 +106,54 @@ test_sanitize_non_neg :: proc(t: ^testing.T) {
 	neg_zero_res := sanitize_non_neg(-0.0)
 	testing.expect(t, !math.sign_bit(neg_zero_res), "expected -0.0 to normalize to +0.0")
 }
+
+// ------------------------------------------------------------------------------------------------
+// Comparing floats is a real PITA, but if we can get reasonably close, it's good enough for the
+// game, so here I try to test some edge-cases just to make sure. These tests are based on
+// research I did for a Go project, I can't remember where the values came from, but they seem
+// to be sufficient to ensure that the values approximately equal within the tolerance range.
+@(test)
+test_approx_cases :: proc(t: ^testing.T) {
+	Case :: struct {
+		name: string,
+		a, b: f64,
+		eps:  f64,
+		want: bool,
+	}
+
+	cases := []Case{
+		// Default tolerance (1e-6)
+		{"exact zero", 0.0, 0.0, 1e-6, true},
+		{"negative zero vs zero", -0.0, 0.0, 1e-6, true},
+		{"symmetric within eps", 1.0, 1.0 + 5e-7, 1e-6, true},
+		{"symmetric reverse", 1.0 + 5e-7, 1.0, 1e-6, true},
+		{"negative values within eps", -3.5, -3.5000005, 1e-6, true},
+		{"outside default eps", 1.0, 1.0 + 2e-6, 1e-6, false},
+
+		// Custom tolerances & boundaries
+		{"exact boundary is inclusive", 1.0, 1.0 + 1e-3, 1e-3, true},
+		{"just over custom eps", 1.0, 1.0 + 1e-3 + 1e-12, 1e-3, false},
+		{"zero eps exact match", 2.25, 2.25, 0.0, true},
+		{"zero eps mismatch", 2.25, 2.25 + 1e-15, 0.0, false},
+
+		// IEEE-754 traps
+		{"nan left", math.nan_f64(), 0.0, 1e-6, false},
+		{"nan both", math.nan_f64(), math.nan_f64(), 1e-6, false},
+		{"pos inf both", math.inf_f64(1), math.inf_f64(1), 1e-6, false},
+		{"opposite infs", math.inf_f64(1), math.inf_f64(-1), 1e-6, false},
+		{"inf vs finite", math.inf_f64(-1), -1e300, 1e-6, false},
+	}
+
+	for c in cases {
+		got := approx(c.a, c.b, c.eps)
+		testing.expect_value(t, got, c.want)
+		if got != c.want {
+			testing.expectf(
+				t,
+				false,
+				"case %q: approx(%v, %v, eps=%v) = %v, want %v",
+				c.name, c.a, c.b, c.eps, got, c.want,
+			)
+		}
+	}
+}
