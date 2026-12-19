@@ -1,3 +1,4 @@
+#+build !js
 // Unit tests for JSON serialization, deserialization.
 //
 // I try to test for

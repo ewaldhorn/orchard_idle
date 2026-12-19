@@ -1,3 +1,4 @@
+#+build !js
 package sim
 
 import "core:math"
