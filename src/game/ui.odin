@@ -605,47 +605,63 @@ ui_render_stats :: proc(now: f64) {
 }
 
 // ------------------------------------------------------------------------------------------------
+// ui_format_plot_subtitle formats the per second rate summary for one plot row.
+@(private)
+ui_format_plot_subtitle :: proc(w: ^Text_Buf, unit_rate: f64, owned: int) -> string {
+	w.pos = 0
+	text_append_str(w, "+")
+	text_append_rate(w, unit_rate)
+	text_append_str(w, "/s each")
+	if owned > 0 {
+		text_append_str(w, ", ")
+		text_append_rate(w, unit_rate * f64(owned))
+		text_append_str(w, "/s total")
+	}
+	return text_string(w)
+}
+
+// ------------------------------------------------------------------------------------------------
+// ui_format_buy_label formats a purchase button label, showing "Maxed" when cost is, well, maxed.
+@(private)
+ui_format_buy_label :: proc(w: ^Text_Buf, cost: f64) -> string {
+	w.pos = 0
+	if math.is_nan(cost) || math.is_inf(cost, 0) {
+		text_append_str(w, "Maxed")
+	} else {
+		text_append_str(w, "Buy (")
+		text_append_number(w, cost)
+		text_append_str(w, ")")
+	}
+	return text_string(w)
+}
+
+// ------------------------------------------------------------------------------------------------
+// ui_render_plot_row updates a single plot row using cached DOM writes.
+@(private)
+ui_render_plot_row :: proc(row: ^Plot_Row, s: ^sim.Game_State, id: sim.Plot_Id, force: bool) {
+	w: Text_Buf
+	owned := s.plot_counts[id]
+	unit_rate := sim.plot_unit_rate(s, id)
+	cost := sim.plot_cost(s, id)
+	disabled := !sim.can_buy_plot(s, id)
+
+	text_append_int(&w, i64(owned))
+	set_text_cached(&row.owned_text, row.owned_el, text_string(&w))
+
+	set_text_cached(&row.sub_text, row.sub_el, ui_format_plot_subtitle(&w, unit_rate, owned))
+	set_text_cached(&row.btn_text, row.btn_el, ui_format_buy_label(&w, cost))
+
+	if force || cache_changed(&row.disabled_cache, disabled) {
+		dom.set_bool(row.btn_el, "disabled", disabled)
+	}
+}
+
+// ------------------------------------------------------------------------------------------------
 // ui_render_plots updates every plot row using cached DOM writes.
 @(private)
 ui_render_plots :: proc(u: ^Ui_State, s: ^sim.Game_State, force: bool) {
-	w: Text_Buf
-
 	for id in sim.Plot_Id {
-		row := &u.plots[id]
-		owned := s.plot_counts[id]
-		unit_rate := sim.plot_unit_rate(s, id)
-		total_rate := unit_rate * f64(owned)
-		cost := sim.plot_cost(s, id)
-		disabled := !sim.can_buy_plot(s, id)
-
-		w.pos = 0
-		text_append_int(&w, i64(owned))
-		set_text_cached(&row.owned_text, row.owned_el, text_string(&w))
-
-		w.pos = 0
-		text_append_str(&w, "+")
-		text_append_rate(&w, unit_rate)
-		text_append_str(&w, "/s each")
-		if owned > 0 {
-			text_append_str(&w, ", ")
-			text_append_rate(&w, total_rate)
-			text_append_str(&w, "/s total")
-		}
-		set_text_cached(&row.sub_text, row.sub_el, text_string(&w))
-
-		w.pos = 0
-		if math.is_nan(cost) || math.is_inf(cost, 0) {
-			text_append_str(&w, "Maxed")
-		} else {
-			text_append_str(&w, "Buy (")
-			text_append_number(&w, cost)
-			text_append_str(&w, ")")
-		}
-		set_text_cached(&row.btn_text, row.btn_el, text_string(&w))
-
-		if force || cache_changed(&row.disabled_cache, disabled) {
-			dom.set_bool(row.btn_el, "disabled", disabled)
-		}
+		ui_render_plot_row(&u.plots[id], s, id, force)
 	}
 }
 
@@ -661,15 +677,8 @@ ui_render_upgrades :: proc(u: ^Ui_State, s: ^sim.Game_State, force: bool) {
 		is_owned := id in s.upgrades
 		disabled := !sim.can_buy_upgrade(s, id)
 
-		if is_owned {
-			set_text_cached(&row.btn_text, row.btn_el, "Owned")
-		} else {
-			w.pos = 0
-			text_append_str(&w, "Buy (")
-			text_append_number(&w, def.cost)
-			text_append_str(&w, ")")
-			set_text_cached(&row.btn_text, row.btn_el, text_string(&w))
-		}
+		label := is_owned ? "Owned" : ui_format_buy_label(&w, def.cost)
+		set_text_cached(&row.btn_text, row.btn_el, label)
 
 		if force || cache_changed(&row.disabled_cache, disabled) {
 			dom.set_bool(row.btn_el, "disabled", disabled)
