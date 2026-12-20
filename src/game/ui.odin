@@ -525,24 +525,23 @@ ui_render_fruit_counters :: proc(u: ^Ui_State, s: ^sim.Game_State) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// ui_render_prestige updates season fruit, pending seeds, progress bar, hint, and prestige button.
+// ui_render_prestige_progress updates season fruit, pending seeds, progress bar, and hints.
 @(private)
-ui_render_prestige :: proc(u: ^Ui_State, s: ^sim.Game_State, now: f64) {
+ui_render_prestige_progress :: proc(u: ^Ui_State, s: ^sim.Game_State, pending: f64) {
 	w: Text_Buf
 
 	text_append_number(&w, math.floor(s.season_fruit))
 	set_text_cached(&u.t_season_fruit, u.season_fruit, text_string(&w))
 
-	pending := sim.pending_golden_seeds(s)
 	w.pos = 0
 	text_append_str(&w, "+")
 	text_append_number(&w, pending)
 	set_text_cached(&u.t_pending_seeds, u.pending_seeds, text_string(&w))
 
-	pct := clamp(int(math.floor(sim.next_seed_progress(s) * 100.0)), 0, 100)
-	if cache_changed(&u.bar_pct, pct) && dom.is_valid(u.seed_bar) {
+	percentage := clamp(int(math.floor(sim.next_seed_progress(s) * 100.0)), 0, 100)
+	if cache_changed(&u.bar_pct, percentage) && dom.is_valid(u.seed_bar) {
 		w.pos = 0
-		text_append_int(&w, i64(pct))
+		text_append_int(&w, i64(percentage))
 		text_append_str(&w, "%")
 		dom.set_style(u.seed_bar, "width", text_string(&w))
 	}
@@ -552,7 +551,12 @@ ui_render_prestige :: proc(u: ^Ui_State, s: ^sim.Game_State, now: f64) {
 	text_append_number(&w, remaining)
 	text_append_str(&w, pending < 1.0 ? " more Fruit for 1st Golden Seed" : " more Fruit for next seed")
 	set_text_cached(&u.t_seed_hint, u.seed_hint, text_string(&w))
+}
 
+// ------------------------------------------------------------------------------------------------
+// ui_render_prestige_button updates the prestige button disabled state, armed style, and label.
+@(private)
+ui_render_prestige_button :: proc(u: ^Ui_State, pending: f64, now: f64) {
 	can_prestige := pending >= 1.0
 	if !can_prestige {
 		u.prestige_confirm_until_ms = 0.0
@@ -566,7 +570,7 @@ ui_render_prestige :: proc(u: ^Ui_State, s: ^sim.Game_State, now: f64) {
 		toggle_class(u.btn_prestige, "btn-gold-armed", prestige_armed)
 	}
 
-	w.pos = 0
+	w: Text_Buf
 	if !can_prestige {
 		text_append_str(&w, "Need ")
 		text_append_number(&w, sim.PRESTIGE_THRESHOLD)
@@ -579,6 +583,15 @@ ui_render_prestige :: proc(u: ^Ui_State, s: ^sim.Game_State, now: f64) {
 		text_append_str(&w, pending == 1.0 ? " Seed)" : " Seeds)")
 	}
 	set_text_cached(&u.t_prestige_btn, u.btn_prestige, text_string(&w))
+}
+
+// ------------------------------------------------------------------------------------------------
+// ui_render_prestige updates season fruit, pending seeds, progress bar, hint, and prestige button.
+@(private)
+ui_render_prestige :: proc(u: ^Ui_State, s: ^sim.Game_State, now: f64) {
+	pending := sim.pending_golden_seeds(s)
+	ui_render_prestige_progress(u, s, pending)
+	ui_render_prestige_button(u, pending, now)
 }
 
 // ------------------------------------------------------------------------------------------------
